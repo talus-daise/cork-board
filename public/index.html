@@ -197,6 +197,7 @@ header button:hover,#bb button:hover,.dt button:hover,.row button.t:hover{backgr
 #msb{position:absolute;left:10px;top:10px;max-width:calc(100% - 150px);z-index:5;display:flex;gap:8px;align-items:center;padding:6px 6px 6px 12px;border-radius:6px;background:var(--ink);color:var(--ui);font-size:12px;line-height:1.4;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 #msb button{border:1px solid color-mix(in srgb,currentColor 55%,transparent);background:none;color:inherit;border-radius:5px;min-height:36px;padding:0 10px;white-space:nowrap}
 #msb button:disabled{opacity:.4}
+#mq{position:absolute;z-index:6;border:1.5px solid var(--navy);background:color-mix(in srgb,var(--navy) 13%,transparent);border-radius:2px;pointer-events:none}
 </style></head><body>
 <header><b>コルクボード</b><nav class="tabs"><button data-p="board" class="on">ボード</button><button data-p="timeline">タイムライン</button><button data-p="done">完了<b id="dc"></b></button><button data-p="trash">ゴミ箱<b id="tc2"></b></button></nav><button id="cal-cfg" aria-label="カレンダー連携">カレンダー</button><button id="undo" aria-label="元に戻す">↶<span class="wide"> 元に戻す</span></button><button id="acct" hidden aria-label="アカウント">👤</button><button id="help" aria-label="使い方">?</button></header>
 <div id="bb"></div>
@@ -214,6 +215,7 @@ header button:hover,#bb button:hover,.dt button:hover,.row button.t:hover{backgr
 <div class="zc"><button id="zo" aria-label="縮小">−</button><span id="zl">100%</span><button id="zi" aria-label="拡大">＋</button></div>
 <div id="sb" hidden><span>スタンプモード</span><button id="sx">終了</button></div>
 <div id="msb" hidden><span id="msn">0件選択中</span><button id="ms-del" disabled>ゴミ箱へ</button><button id="ms-x">終了</button></div>
+<div id="mq" hidden></div>
 <div id="et" hidden><button data-tool="sel" class="on">選択</button><button data-tool="text">T 文字</button><button data-tool="rect" aria-label="四角">□</button><button data-tool="ellipse" aria-label="丸">○</button><button data-tool="line" aria-label="線">─</button><button id="e-x">完了</button></div></div>
 <section id="tlv" hidden><div id="tll"></div></section>
 <section id="dv" hidden><div class="dt"><span id="dsel"></span><button id="d-all">すべて選択</button><button id="d-res">選択を復元</button><button id="d-del" class="dng">選択を削除</button><button id="d-clr" class="dng">全て削除</button><button id="d-tr">ゴミ箱</button></div><div id="dl"></div></section>
@@ -533,15 +535,27 @@ function grpDrop(e,up){const G=g.grp;g.t.x=clamp(g.t.x,0,WW-168);g.t.y=clamp(g.t
   if(p.el){p.el.style.transition='transform .3s cubic-bezier(.2,.9,.3,1.15)';p.el.style.transform=`translate(${p.t.x}px,${p.t.y}px) rotate(${p.t.r}deg)`;p.el.style.setProperty('--x',p.t.x+'px');p.el.style.setProperty('--y',p.t.y+'px');p.el.style.setProperty('--r',p.t.r+'deg')}}
  g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;save();hot();
  setTimeout(()=>{if(!g)render()},340)}
+function mqShow(){const vr=vp.getBoundingClientRect(),m=$('#mq');m.hidden=false;
+ Object.assign(m.style,{left:Math.min(g.sx,g.mx)-vr.left+'px',top:Math.min(g.sy,g.my)-vr.top+'px',width:Math.abs(g.mx-g.sx)+'px',height:Math.abs(g.my-g.sy)+'px'})}
+function mqHide(){$('#mq').hidden=true}
+function mqApply(){const vr=vp.getBoundingClientRect(),v=S.v,
+ wl=(Math.min(g.sx,g.mx)-vr.left-v.x)/v.z,wt=(Math.min(g.sy,g.my)-vr.top-v.y)/v.z,
+ wr=(Math.max(g.sx,g.mx)-vr.left-v.x)/v.z,wb=(Math.max(g.sy,g.my)-vr.top-v.y)/v.z;
+ if(wr-wl<4||wb-wt<4)return;
+ wd.querySelectorAll('.card').forEach(el=>{const t=get(el.dataset.id);if(!t)return;
+  if(t.x<wr&&t.x+el.offsetWidth>wl&&t.y<wb&&t.y+el.offsetHeight>wt)MS.add(t.id)});
+ if(MS.size){if(!S.ms)setMsMode(true);markMs();updMs()}}
 vp.addEventListener('pointerdown',e=>{if(e.button>0&&e.button!==1)return;vp.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(P.size===2){if(g){clearTimeout(g.tm);if(g.badge){g.badge.remove();g.badge=null}if(g.grp)for(const p of g.grp){if(p.el&&p.t!==g.t){p.el.style.transition='';p.el.style.transform=`translate(${p.t.x}px,${p.t.y}px) rotate(${p.t.r}deg)`}}if(g.el){g.el.classList.remove('lift');g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;g.el.style.animation=''}}const [a,b]=[...P.values()],r=vp.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;
+ if(P.size===2){if(g){clearTimeout(g.tm);if(g.k==='mq')mqHide();if(g.badge){g.badge.remove();g.badge=null}if(g.grp)for(const p of g.grp){if(p.el&&p.t!==g.t){p.el.style.transition='';p.el.style.transform=`translate(${p.t.x}px,${p.t.y}px) rotate(${p.t.r}deg)`}}if(g.el){g.el.classList.remove('lift');g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;g.el.style.animation=''}}const [a,b]=[...P.values()],r=vp.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;
   g={k:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:S.v.z,wx:(cx-S.v.x)/S.v.z,wy:(cy-S.v.y)/S.v.z};return}
  if(P.size>2)return;
  if(S.edit&&e.button===0){const ob=e.target.closest('.obj'),o=ob&&getO(ob.dataset.id);
   if(o){const rs=!!e.target.closest('.rh');S.osel=o.id;g={k:rs?'rs':'ob',o,el:ob,sx:e.clientX,sy:e.clientY,ox:o.x,oy:o.y,ow:o.w,oh:o.h,drag:false};markO();return}}
  const c=e.target.closest('.card'),touch=e.pointerType==='touch';
  if(c&&e.button===0){const t=get(c.dataset.id);if(e.shiftKey){if(!S.ms)setMsMode(true);toggleMs(t.id);g={k:'none'};return}g={k:'card',t,el:c,sx:e.clientX,sy:e.clientY,ox:t.x,oy:t.y,touch,drag:false};if(touch)g.tm=setTimeout(startDrag,250)}
- else g={k:'pan',sx:e.clientX,sy:e.clientY,ox:S.v.x,oy:S.v.y,moved:false}});
+ else if(e.shiftKey&&e.button===0&&e.pointerType==='mouse')g={k:'mq',sx:e.clientX,sy:e.clientY,mx:e.clientX,my:e.clientY};
+ else{g={k:'pan',sx:e.clientX,sy:e.clientY,ox:S.v.x,oy:S.v.y,moved:false};
+  if(e.button===0&&!S.edit&&!S.mode)g.tm=setTimeout(()=>{if(g&&g.k==='pan'&&!g.moved){g.k='mq';g.mx=g.sx;g.my=g.sy;mqShow();if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}}},300)}});
 vp.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!g)return;
  if(g.k==='pinch'){if(P.size<2)return;const [a,b]=[...P.values()],r=vp.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;
   S.v.z=clamp(g.z*Math.hypot(a.x-b.x,a.y-b.y)/g.d,.4,2);S.v.x=cx-g.wx*S.v.z;S.v.y=cy-g.wy*S.v.z;view();return}
@@ -549,22 +563,24 @@ vp.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.poin
   if(!g.drag){if(Math.hypot(e.clientX-g.sx,e.clientY-g.sy)<4)return;g.drag=true;snap()}
   if(g.k==='ob'){g.o.x=g.ox+ex;g.o.y=g.oy+ey;g.el.style.left=g.o.x+'px';g.el.style.top=g.o.y+'px'}
   else{g.o.w=Math.max(24,g.ow+ex);g.o.h=Math.max(4,g.oh+ey);g.el.style.width=g.o.w+'px';g.el.style.height=g.o.h+'px'}return}
+ if(g.k==='mq'){g.mx=e.clientX;g.my=e.clientY;mqShow();return}
  const dx=e.clientX-g.sx,dy=e.clientY-g.sy,m=Math.hypot(dx,dy);
  if(g.k==='card'){
   if(!g.drag){if(!g.touch&&m>4)startDrag();else if(g.touch&&m>8){clearTimeout(g.tm);g={k:'pan',sx:g.sx,sy:g.sy,ox:S.v.x,oy:S.v.y,moved:true}}}
   if(g.k==='card'&&g.drag){g.t.x=g.ox+dx/S.v.z;g.t.y=g.oy+dy/S.v.z;g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;g.el.style.setProperty('--r', g.t.r + 'deg');g.el.style.setProperty('--x', g.t.x + 'px');g.el.style.setProperty('--y', g.t.y + 'px');if(g.grp)for(const p of g.grp){if(p.t!==g.t&&p.el)p.el.style.transform=`translate(${g.t.x+p.dx}px,${g.t.y+p.dy}px) rotate(${p.rot}deg)`}hot(e.clientX,e.clientY)}}
- if(g.k==='pan'){if(m>4)g.moved=true;if(g.moved){S.v.x=g.ox+dx;S.v.y=g.oy+dy;view()}}});
+ if(g.k==='pan'){if(m>8&&g.tm){clearTimeout(g.tm);g.tm=null}if(m>4)g.moved=true;if(g.moved){S.v.x=g.ox+dx;S.v.y=g.oy+dy;view()}}});
 const end=e=>{if(!P.delete(e.pointerId)||!g)return;
  if(g.k==='pinch'){if(P.size<2){g=null;save()}return}
  clearTimeout(g.tm);const up=e.type==='pointerup';
  if(g.k==='ob'||g.k==='rs'){if(g.drag)save();g=null;return}
+ if(g.k==='mq'){mqHide();if(up)mqApply();g=null;return}
  if(g.k==='card'){g.el.classList.remove('lift');g.el.style.animation='';if(g.badge){g.badge.remove();g.badge=null}
   if(g.drag&&g.grp)grpDrop(e,up);
   else{g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;
    if(g.drag){if(up&&overTrash(e.clientX,e.clientY))trash(g.t.id);else{g.t.x=clamp(g.t.x,0,WW-168);g.t.y=clamp(g.t.y,0,WH-120);render();save()}hot()}
    else if(up){if(S.mode)stampAt(g.t,e.clientX,e.clientY);else if(S.ms)toggleMs(g.t.id);else select(g.t.id,true)}}}
  else if(g.k==='pan'){
-  if(!g.moved&&up&&S.edit){if(S.tool!=='sel')addObj(S.tool,e.clientX,e.clientY);else{S.osel=null;markO()}}else if(!g.moved&&up&&!S.ms){const n=Date.now();
+  if(!g.moved&&up&&S.edit){if(S.tool!=='sel')addObj(S.tool,e.clientX,e.clientY);else{S.osel=null;markO()}}else if(!g.moved&&up&&S.ms)setMsMode(false);else if(!g.moved&&up){const n=Date.now();
    if(n-lastTap<320&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<24){lastTap=0;add(e.clientX,e.clientY)}
    else{lastTap=n;tapX=e.clientX;tapY=e.clientY;S.sel=null;S.open=false;mark();fillEd()}}
   else save()}
