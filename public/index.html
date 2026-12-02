@@ -192,6 +192,11 @@ header button:hover,#bb button:hover,.dt button:hover,.row button.t:hover{backgr
 #am input{border-radius:5px}
 #dv h4,#tv h4{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.05em}
 :focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+.card.msel{outline:2px solid var(--navy);outline-offset:3px}
+.card .cnt{position:absolute;top:-9px;right:-9px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font:600 12px/20px system-ui;text-align:center;box-shadow:0 2px 5px rgba(0,0,0,.35);z-index:3}
+#msb{position:absolute;left:10px;top:10px;max-width:calc(100% - 150px);z-index:5;display:flex;gap:8px;align-items:center;padding:6px 6px 6px 12px;border-radius:6px;background:var(--ink);color:var(--ui);font-size:12px;line-height:1.4;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+#msb button{border:1px solid color-mix(in srgb,currentColor 55%,transparent);background:none;color:inherit;border-radius:5px;min-height:36px;padding:0 10px;white-space:nowrap}
+#msb button:disabled{opacity:.4}
 </style></head><body>
 <header><b>コルクボード</b><nav class="tabs"><button data-p="board" class="on">ボード</button><button data-p="timeline">タイムライン</button><button data-p="done">完了<b id="dc"></b></button><button data-p="trash">ゴミ箱<b id="tc2"></b></button></nav><button id="cal-cfg" aria-label="カレンダー連携">カレンダー</button><button id="undo" aria-label="元に戻す">↶<span class="wide"> 元に戻す</span></button><button id="acct" hidden aria-label="アカウント">👤</button><button id="help" aria-label="使い方">?</button></header>
 <div id="bb"></div>
@@ -201,12 +206,14 @@ header button:hover,#bb button:hover,.dt button:hover,.row button.t:hover{backgr
 <button class="db" id="stbtn" aria-label="スタンプモード"><span class="stamp s-done" id="stm">済</span>スタンプ</button>
 
 <button class="db" id="edbtn" aria-label="ボード編集モード"><span class="addi" style="background:#bcd8f2;rotate:3deg">✎</span>編集</button>
+<button class="db" id="msbtn" aria-label="複数選択モード"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M9 21h10a2 2 0 0 0 2-2V9"/></svg>複数選択</button>
 <i class="gap"></i>
 <button class="db" id="trash" aria-label="ゴミ箱"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lid"><path d="M4 6h16M9 6V4h6v2"/></g><path d="M6 8l1 12h10l1-12z"/></svg>ゴミ箱<b id="tc" hidden></b></button>
 </nav>
 <div id="bw"><div id="vp"><div id="wd"></div></div><div class="frame"></div>
 <div class="zc"><button id="zo" aria-label="縮小">−</button><span id="zl">100%</span><button id="zi" aria-label="拡大">＋</button></div>
 <div id="sb" hidden><span>スタンプモード</span><button id="sx">終了</button></div>
+<div id="msb" hidden><span id="msn">0件選択中</span><button id="ms-del" disabled>ゴミ箱へ</button><button id="ms-x">終了</button></div>
 <div id="et" hidden><button data-tool="sel" class="on">選択</button><button data-tool="text">T 文字</button><button data-tool="rect" aria-label="四角">□</button><button data-tool="ellipse" aria-label="丸">○</button><button data-tool="line" aria-label="線">─</button><button id="e-x">完了</button></div></div>
 <section id="tlv" hidden><div id="tll"></div></section>
 <section id="dv" hidden><div class="dt"><span id="dsel"></span><button id="d-all">すべて選択</button><button id="d-res">選択を復元</button><button id="d-del" class="dng">選択を削除</button><button id="d-clr" class="dng">全て削除</button><button id="d-tr">ゴミ箱</button></div><div id="dl"></div></section>
@@ -236,7 +243,8 @@ const COL={y:'#f7e27c',p:'#f5b9c4',b:'#b7d6ec',g:'#c6e2a8'},WW=2400,WH=1600,KEY=
 const LAB={done:'済',hana:'花丸',ok:'完了'},SH=['done','hana','ok'];
 const C={on:false,user:null,teams:[],cid:null,cur:{},tomb:[],delb:[],busy:false,gcalOn:false,gtok:null,gexp:0},SIG=new Map();
 try{C.gcalOn=localStorage.getItem('cork.gcalGoogle')==='1'}catch(e){}
-let S={tasks:[],v:{x:0,y:0,z:1},sel:null,open:false,mode:false,shape:'done',page:'board',stay:new Set(),pick:new Set(),just:null,pop:null,edit:false,tool:'sel',osel:null,objs:[],boards:[{id:'b1',name:'ボード1'}],bd:'b1'},hist=[],zTop=1,saved=false;
+let S={tasks:[],v:{x:0,y:0,z:1},sel:null,open:false,mode:false,shape:'done',page:'board',stay:new Set(),pick:new Set(),just:null,pop:null,edit:false,ms:false,tool:'sel',osel:null,objs:[],boards:[{id:'b1',name:'ボード1'}],bd:'b1'},hist=[],zTop=1,saved=false;
+const MS=new Set();
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const get=id=>S.tasks.find(t=>t.id===id),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const mk=o=>Object.assign({id:Math.random().toString(36).slice(2,9),title:'',note:'',color:'y',x:0,y:0,r:0,z:++zTop,due:'',stamp:'',sa:0,del:0,b:S.bd},o);
@@ -261,12 +269,12 @@ function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){
  if(d&&Array.isArray(d.tasks)){S.tasks=d.tasks.filter(t=>!t.del||t.del>Date.now()-7*DAY);if(d.v){S.v=d.v;saved=true}if(SH.includes(d.shape))S.shape=d.shape;if(Array.isArray(d.boards)&&d.boards.length){S.boards=d.boards;S.bd=S.boards.some(b=>b.id===d.bd)?d.bd:S.boards[0].id}S.objs=d.objs||[];zTop=Math.max(1,...S.tasks.map(t=>t.z||1))}
  else S.tasks=[mk({title:'レポートを書く',note:'参考文献を3本',x:60,y:70,r:-3,due:ymd(Date.now()+2*DAY)}),mk({title:'牛乳を買う',color:'b',x:250,y:130,r:2}),mk({title:'歯医者の予約',note:'電話は平日のみ',color:'p',x:90,y:270,r:3})]}
 function card(t){const d=t.due?new Date(t.due+'T00:00'):null,now=new Date().setHours(0,0,0,0),warn=d&&!t.stamp&&d-now<=DAY;
- return `<div class="card${t.stamp?' done':''}${warn?' warn':''}${S.sel===t.id?' sel':''}${S.pop===t.id?' pop':''}" data-id="${t.id}" tabindex="0" style="--c:${COL[t.color]};--r:${t.r}deg;--x:${t.x}px;--y:${t.y}px;transform:translate(${t.x}px,${t.y}px) rotate(${t.r}deg);z-index:${t.z}"><i class="pin"></i><h3>${esc(t.title)||'(無題)'}</h3><p>${esc(t.note)}</p>${d?`<small>${d.getMonth()+1}/${d.getDate()}まで</small>`:''}${t.stamp?`<div class="stamp s-${t.stamp}${S.just===t.id?' hit':''}" style="${t.sx!=null?`left:${t.sx}px;top:${t.sy}px;right:auto;bottom:auto;translate:-50% -50%;`:''}--a:${t.sa}deg">${LAB[t.stamp]}</div>`:''}</div>`}
+ return `<div class="card${t.stamp?' done':''}${warn?' warn':''}${S.sel===t.id?' sel':''}${MS.has(t.id)?' msel':''}${S.pop===t.id?' pop':''}" data-id="${t.id}" tabindex="0" style="--c:${COL[t.color]};--r:${t.r}deg;--x:${t.x}px;--y:${t.y}px;transform:translate(${t.x}px,${t.y}px) rotate(${t.r}deg);z-index:${t.z}"><i class="pin"></i><h3>${esc(t.title)||'(無題)'}</h3><p>${esc(t.note)}</p>${d?`<small>${d.getMonth()+1}/${d.getDate()}まで</small>`:''}${t.stamp?`<div class="stamp s-${t.stamp}${S.just===t.id?' hit':''}" style="${t.sx!=null?`left:${t.sx}px;top:${t.sy}px;right:auto;bottom:auto;translate:-50% -50%;`:''}--a:${t.sa}deg">${LAB[t.stamp]}</div>`:''}</div>`}
 const doneList=()=>S.tasks.filter(t=>!t.del&&t.stamp&&!S.stay.has(t.id)).sort((a,b)=>(b.at||0)-(a.at||0));
 function objHTML(o){const t=o.k==='text',sel=S.osel===o.id&&S.edit;
  return `<div class="obj o-${o.k}${sel?' sel':''}" data-id="${o.id}" style="left:${o.x}px;top:${o.y}px;${t?'':`width:${o.w}px;height:${o.h}px;`}--oc:${o.c};--fs:${o.fs||22}px;z-index:${(o.z||0)-100000}"><span>${esc(o.t)||(t&&S.edit?'テキスト':'')}</span>${sel&&!t?'<i class="rh"></i>':''}</div>`}
-function render(){wd.innerHTML=S.objs.filter(o=>o.b===S.bd).map(objHTML).join('')+S.tasks.filter(t=>!t.del&&bof(t)===S.bd&&(!t.stamp||S.stay.has(t.id))).map(card).join('');S.just=S.pop=null;
- const n=S.tasks.filter(t=>t.del).length;$('#tc').textContent=n;$('#tc').hidden=!n;$('#dc').textContent=doneList().length||'';if(S.page==='done')renderDone();else if(S.page==='trash')renderTrash();else if(S.page==='timeline')renderTimeline();$('#tc2').textContent=n||'';fillEd();fillOe();renderBar();view()}
+function render(){for(const id of[...MS]){const t=get(id);if(!t||t.del)MS.delete(id)}wd.innerHTML=S.objs.filter(o=>o.b===S.bd).map(objHTML).join('')+S.tasks.filter(t=>!t.del&&bof(t)===S.bd&&(!t.stamp||S.stay.has(t.id))).map(card).join('');S.just=S.pop=null;
+ const n=S.tasks.filter(t=>t.del).length;$('#tc').textContent=n;$('#tc').hidden=!n;$('#dc').textContent=doneList().length||'';if(S.page==='done')renderDone();else if(S.page==='trash')renderTrash();else if(S.page==='timeline')renderTimeline();$('#tc2').textContent=n||'';fillEd();fillOe();renderBar();view();if(S.ms)updMs()}
 function view(){const W=vp.clientWidth,H=vp.clientHeight,v=S.v;if(!W)return;v.z=clamp(v.z,.4,2);const mw=WW*v.z,mh=WH*v.z;
  v.x=mw<=W?(W-mw)/2:clamp(v.x,W-mw,0);v.y=mh<=H?(H-mh)/2:clamp(v.y,H-mh,0);
  wd.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`;$('#zl').textContent=Math.round(v.z*100)+'%'}
@@ -375,7 +383,7 @@ function fillEd(){const t=get(S.sel),show=t&&!t.del&&!t.stamp&&S.open&&(S.page==
  ed.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c===t.color));
  $('#b-st').textContent=LAB[S.shape]+'スタンプを押す'}
 function select(id,open){S.sel=id;if(open)S.open=true;const t=get(id);t.z=++zTop;const el=wd.querySelector(`[data-id="${id}"]`);if(el)el.style.zIndex=t.z;mark();fillEd();save()}
-function add(cx,cy){setMode(false);if(S.edit)setEdit(false);const r=vp.getBoundingClientRect(),v=S.v;if(cx==null){cx=r.left+r.width/2;cy=r.top+r.height/2}
+function add(cx,cy){setMode(false);if(S.edit)setEdit(false);if(S.ms)setMsMode(false);const r=vp.getBoundingClientRect(),v=S.v;if(cx==null){cx=r.left+r.width/2;cy=r.top+r.height/2}
  snap();const t=mk({color:'ypbg'[S.tasks.length%4],r:Math.round(Math.random()*8-4),
  x:clamp(Math.round((cx-r.left-v.x)/v.z-84+Math.random()*30-15),0,WW-168),y:clamp(Math.round((cy-r.top-v.y)/v.z-56+Math.random()*30-15),0,WH-130)});
  S.tasks.push(t);S.sel=S.pop=t.id;S.open=true;render();save();setTimeout(()=>$('#f-t').focus(),60)}
@@ -390,7 +398,12 @@ function stampAt(t,cx,cy){const el=wd.querySelector(`[data-id="${t.id}"]`);if(!e
  const f=$('#sf');f.classList.remove('press');void f.offsetWidth;f.classList.add('press')}
 function paintStamp(){const f=$('#sf'),m=$('#stm');f.className='stamp s-'+S.shape;m.className='stamp s-'+S.shape;f.textContent=m.textContent=LAB[S.shape];$('#b-st').textContent=LAB[S.shape]+'スタンプを押す'}
 function setMode(on){S.mode=on;document.body.classList.toggle('sm',on);$('#sb').hidden=!on;$('#stbtn').classList.toggle('on',on);if(!on)$('#sf').hidden=true;paintStamp()}
-function stBtn(){if(S.page!=='board')return;if(S.edit)setEdit(false);if(!S.mode){setMode(true);S.open=false;fillEd()}else{S.shape=SH[(SH.indexOf(S.shape)+1)%SH.length];paintStamp();save()}}
+function markMs(){wd.querySelectorAll('.card').forEach(c=>c.classList.toggle('msel',MS.has(c.dataset.id)))}
+function updMs(){const n=$('#msn');if(n)n.textContent=MS.size+'件選択中';const d=$('#ms-del');if(d)d.disabled=!MS.size}
+function toggleMs(id){MS.has(id)?MS.delete(id):MS.add(id);markMs();updMs()}
+function setMsMode(on){S.ms=on;if(on){setMode(false);if(S.edit)setEdit(false);S.open=false;fillEd()}$('#msb').hidden=!on;$('#msbtn').classList.toggle('on',on);if(!on){MS.clear();markMs()}else updMs()}
+function msTrash(){if(!MS.size)return;snap();const ids=[...MS],selIn=S.sel&&MS.has(S.sel);ids.forEach(id=>{const t=get(id);if(t)t.del=Date.now()});MS.clear();if(selIn){S.sel=null;S.open=false}render();save();toast(ids.length+'件をゴミ箱に入れました','元に戻す',undo)}
+function stBtn(){if(S.page!=='board')return;if(S.edit)setEdit(false);if(S.ms)setMsMode(false);if(!S.mode){setMode(true);S.open=false;fillEd()}else{S.shape=SH[(SH.indexOf(S.shape)+1)%SH.length];paintStamp();save()}}
 const dayLabel=ms=>{if(!ms)return'以前';const n=Math.round((new Date().setHours(0,0,0,0)-new Date(ms).setHours(0,0,0,0))/DAY),d=new Date(ms);return n<=0?'今日':n===1?'昨日':`${d.getMonth()+1}/${d.getDate()}`};
 function renderDone(){const L=doneList(),ids=new Set(L.map(t=>t.id));S.pick=new Set([...S.pick].filter(i=>ids.has(i)));let h='',last=null;
  for(const t of L){const k=dayLabel(t.at);if(k!==last){h+=`${last?'</div>':''}<h4>${k}</h4><div class="dg">`;last=k}
@@ -407,7 +420,7 @@ function delBoard(){const id=S.bd;const bd=S.boards.find(b=>b.id===id);if(!confi
  S.objs=S.objs.filter(o=>o.b!==id);S.boards=S.boards.filter(b=>b.id!==id);S.bd=S.boards[0].id;S.osel=S.sel=null;S.open=false;render();save();toast('ボードを削除しました','元に戻す',undo)}
 function moveBoard(d){const i=S.boards.findIndex(b=>b.id===S.bd),j=i+d;if(i<0||j<0||j>=S.boards.length)return;snap();const t=S.boards[i];S.boards[i]=S.boards[j];S.boards[j]=t;render();save()}
 function paintTool(){document.querySelectorAll('#et [data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===S.tool))}
-function setEdit(on){S.edit=on;if(on)setMode(false);S.tool='sel';S.osel=null;S.sel=null;S.open=false;document.body.classList.toggle('em',on);$('#et').hidden=!on;$('#edbtn').classList.toggle('on',on);paintTool();render()}
+function setEdit(on){S.edit=on;if(on){setMode(false);if(S.ms)setMsMode(false)}S.tool='sel';S.osel=null;S.sel=null;S.open=false;document.body.classList.toggle('em',on);$('#et').hidden=!on;$('#edbtn').classList.toggle('on',on);paintTool();render()}
 function markO(){wd.querySelectorAll('.obj').forEach(el=>{const on=el.dataset.id===S.osel,o=getO(el.dataset.id),h=el.querySelector('.rh');el.classList.toggle('sel',on);
  if(on&&o.k!=='text'&&!h)el.insertAdjacentHTML('beforeend','<i class="rh"></i>');if(!on&&h)h.remove()});fillOe()}
 function fillOe(){const o=S.edit&&getO(S.osel);$('#oe').hidden=!o;if(!o)return;if(document.activeElement!==$('#o-t'))$('#o-t').value=o.t;
@@ -494,7 +507,7 @@ function updTbT(n){if(n==null)n=trashList().length;const k=tpick.size;$('#tsel')
  $('#t-all').textContent=k&&k===n?'選択を解除':'すべて選択';$('#t-all').disabled=!n;$('#t-res').disabled=$('#t-del').disabled=!k;$('#t-clr').disabled=!n}
 function untrash(ids){snap();ids.forEach(i=>{const t=get(i);t.del=0;if(!t.stamp)t.z=++zTop});tpick.clear();render();save();toast(`${ids.length}件を戻しました`,'元に戻す',undo)}
 function purge(ids){snap();S.tasks=S.tasks.filter(t=>!ids.includes(t.id));tpick.clear();render();save();toast(`${ids.length}件を完全に削除しました`,'元に戻す',undo)}
-function page(p){S.page=p;if(p!=='board'){setMode(false);if(S.edit)setEdit(false)}$('#bb').hidden=p!=='board'&&p!=='timeline';$('#bw').hidden=$('#dock').hidden=p!=='board';$('#tlv').hidden=p!=='timeline';$('#dv').hidden=p!=='done';$('#tv').hidden=p!=='trash';
+function page(p){S.page=p;if(p!=='board'){setMode(false);if(S.ms)setMsMode(false);if(S.edit)setEdit(false)}$('#bb').hidden=p!=='board'&&p!=='timeline';$('#bw').hidden=$('#dock').hidden=p!=='board';$('#tlv').hidden=p!=='timeline';$('#dv').hidden=p!=='done';$('#tv').hidden=p!=='trash';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));S.open=false;fillEd();if(p==='done')renderDone();else if(p==='trash')renderTrash();else if(p==='timeline')renderTimeline();else view()}
 
 let tt;function toast(m,l,f){const el=$('#toast');el.textContent=m;if(l){const b=document.createElement('button');b.textContent=l;b.onclick=()=>{f();el.hidden=true};el.append(b)}el.hidden=false;clearTimeout(tt);tt=setTimeout(()=>el.hidden=true,5000)}
@@ -504,16 +517,30 @@ const overTrash=(x,y)=>{const r=$('#trash').getBoundingClientRect();return x>r.l
 const hot=(x,y)=>$('#trash').classList.toggle('hot',x==null?false:overTrash(x,y));
 /* ---- board gestures ---- */
 const P=new Map();let g=null,lastTap=0,tapX=0,tapY=0,wt;
-function startDrag(){if(!g||g.k!=='card'||g.drag)return;g.drag=true;snap();S.sel=g.t.id;g.t.z=++zTop;g.el.style.zIndex=g.t.z;g.el.classList.add('lift');
- if(innerWidth<600)S.open=false;mark();fillEd();if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}}
+function startDrag(){if(!g||g.k!=='card'||g.drag)return;g.drag=true;snap();
+ if(S.ms&&!MS.has(g.t.id)){MS.add(g.t.id);markMs();updMs()}
+ S.sel=g.t.id;g.t.z=++zTop;g.el.style.zIndex=g.t.z;g.el.classList.add('lift');
+ if(innerWidth<600||S.ms)S.open=false;mark();fillEd();if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
+ if(S.ms&&MS.size>=2){const mem=[...MS].map(id=>get(id)).filter(t=>t&&!t.del&&bof(t)===S.bd);
+  if(mem.length>=2){g.grp=mem.map((t,i)=>({t,el:wd.querySelector(`[data-id="${t.id}"]`),ox:t.x,oy:t.y,dx:(i%3-1)*7,dy:(i%2)*5-2,rot:t===g.t?t.r:g.t.r+((i%5)-2)*2}));
+   g.grp.forEach((p,i)=>{if(p.el)p.el.style.zIndex=zTop+1+i});g.el.style.zIndex=zTop+1+mem.length;
+   for(const p of g.grp){if(!p.el||p.t===g.t)continue;p.el.style.transition='transform .25s cubic-bezier(.2,.9,.3,1.15)';p.el.style.transform=`translate(${g.t.x+p.dx}px,${g.t.y+p.dy}px) rotate(${p.rot}deg)`}
+   const bd=document.createElement('b');bd.className='cnt';bd.textContent=mem.length;g.el.append(bd);g.badge=bd}}}
+function grpDrop(e,up){const G=g.grp;g.t.x=clamp(g.t.x,0,WW-168);g.t.y=clamp(g.t.y,0,WH-120);
+ const dx=g.t.x-g.ox,dy=g.t.y-g.oy;
+ if(up&&overTrash(e.clientX,e.clientY)){const ids=G.map(p=>p.t.id);ids.forEach(id=>{const t=get(id);if(t)t.del=Date.now()});if(S.sel&&ids.includes(S.sel)){S.sel=null;S.open=false}MS.clear();render();save();toast(ids.length+'件をゴミ箱に入れました','元に戻す',undo);hot();return}
+ for(const p of G){if(p.t===g.t)continue;p.t.x=clamp(p.ox+dx,0,WW-168);p.t.y=clamp(p.oy+dy,0,WH-120);
+  if(p.el){p.el.style.transition='transform .3s cubic-bezier(.2,.9,.3,1.15)';p.el.style.transform=`translate(${p.t.x}px,${p.t.y}px) rotate(${p.t.r}deg)`;p.el.style.setProperty('--x',p.t.x+'px');p.el.style.setProperty('--y',p.t.y+'px');p.el.style.setProperty('--r',p.t.r+'deg')}}
+ g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;save();hot();
+ setTimeout(()=>{if(!g)render()},340)}
 vp.addEventListener('pointerdown',e=>{if(e.button>0&&e.button!==1)return;vp.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(P.size===2){if(g){clearTimeout(g.tm);if(g.el){g.el.classList.remove('lift');g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;g.el.style.animation=''}}const [a,b]=[...P.values()],r=vp.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;
+ if(P.size===2){if(g){clearTimeout(g.tm);if(g.badge){g.badge.remove();g.badge=null}if(g.grp)for(const p of g.grp){if(p.el&&p.t!==g.t){p.el.style.transition='';p.el.style.transform=`translate(${p.t.x}px,${p.t.y}px) rotate(${p.t.r}deg)`}}if(g.el){g.el.classList.remove('lift');g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;g.el.style.animation=''}}const [a,b]=[...P.values()],r=vp.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;
   g={k:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:S.v.z,wx:(cx-S.v.x)/S.v.z,wy:(cy-S.v.y)/S.v.z};return}
  if(P.size>2)return;
  if(S.edit&&e.button===0){const ob=e.target.closest('.obj'),o=ob&&getO(ob.dataset.id);
   if(o){const rs=!!e.target.closest('.rh');S.osel=o.id;g={k:rs?'rs':'ob',o,el:ob,sx:e.clientX,sy:e.clientY,ox:o.x,oy:o.y,ow:o.w,oh:o.h,drag:false};markO();return}}
  const c=e.target.closest('.card'),touch=e.pointerType==='touch';
- if(c&&e.button===0){const t=get(c.dataset.id);g={k:'card',t,el:c,sx:e.clientX,sy:e.clientY,ox:t.x,oy:t.y,touch,drag:false};if(touch)g.tm=setTimeout(startDrag,250)}
+ if(c&&e.button===0){const t=get(c.dataset.id);if(e.shiftKey){if(!S.ms)setMsMode(true);toggleMs(t.id);g={k:'none'};return}g={k:'card',t,el:c,sx:e.clientX,sy:e.clientY,ox:t.x,oy:t.y,touch,drag:false};if(touch)g.tm=setTimeout(startDrag,250)}
  else g={k:'pan',sx:e.clientX,sy:e.clientY,ox:S.v.x,oy:S.v.y,moved:false}});
 vp.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!g)return;
  if(g.k==='pinch'){if(P.size<2)return;const [a,b]=[...P.values()],r=vp.getBoundingClientRect(),cx=(a.x+b.x)/2-r.left,cy=(a.y+b.y)/2-r.top;
@@ -525,17 +552,19 @@ vp.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;P.set(e.poin
  const dx=e.clientX-g.sx,dy=e.clientY-g.sy,m=Math.hypot(dx,dy);
  if(g.k==='card'){
   if(!g.drag){if(!g.touch&&m>4)startDrag();else if(g.touch&&m>8){clearTimeout(g.tm);g={k:'pan',sx:g.sx,sy:g.sy,ox:S.v.x,oy:S.v.y,moved:true}}}
-  if(g.k==='card'&&g.drag){g.t.x=g.ox+dx/S.v.z;g.t.y=g.oy+dy/S.v.z;g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;g.el.style.setProperty('--r', g.t.r + 'deg');g.el.style.setProperty('--x', g.t.x + 'px');g.el.style.setProperty('--y', g.t.y + 'px');hot(e.clientX,e.clientY)}}
+  if(g.k==='card'&&g.drag){g.t.x=g.ox+dx/S.v.z;g.t.y=g.oy+dy/S.v.z;g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;g.el.style.setProperty('--r', g.t.r + 'deg');g.el.style.setProperty('--x', g.t.x + 'px');g.el.style.setProperty('--y', g.t.y + 'px');if(g.grp)for(const p of g.grp){if(p.t!==g.t&&p.el)p.el.style.transform=`translate(${g.t.x+p.dx}px,${g.t.y+p.dy}px) rotate(${p.rot}deg)`}hot(e.clientX,e.clientY)}}
  if(g.k==='pan'){if(m>4)g.moved=true;if(g.moved){S.v.x=g.ox+dx;S.v.y=g.oy+dy;view()}}});
 const end=e=>{if(!P.delete(e.pointerId)||!g)return;
  if(g.k==='pinch'){if(P.size<2){g=null;save()}return}
  clearTimeout(g.tm);const up=e.type==='pointerup';
  if(g.k==='ob'||g.k==='rs'){if(g.drag)save();g=null;return}
- if(g.k==='card'){g.el.classList.remove('lift');g.el.style.animation='';g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;
-  if(g.drag){if(up&&overTrash(e.clientX,e.clientY))trash(g.t.id);else{g.t.x=clamp(g.t.x,0,WW-168);g.t.y=clamp(g.t.y,0,WH-120);render();save()}hot()}
-  else if(up){if(S.mode)stampAt(g.t,e.clientX,e.clientY);else select(g.t.id,true)}}
+ if(g.k==='card'){g.el.classList.remove('lift');g.el.style.animation='';if(g.badge){g.badge.remove();g.badge=null}
+  if(g.drag&&g.grp)grpDrop(e,up);
+  else{g.el.style.transform=`translate(${g.t.x}px,${g.t.y}px) rotate(${g.t.r}deg)`;
+   if(g.drag){if(up&&overTrash(e.clientX,e.clientY))trash(g.t.id);else{g.t.x=clamp(g.t.x,0,WW-168);g.t.y=clamp(g.t.y,0,WH-120);render();save()}hot()}
+   else if(up){if(S.mode)stampAt(g.t,e.clientX,e.clientY);else if(S.ms)toggleMs(g.t.id);else select(g.t.id,true)}}}
  else if(g.k==='pan'){
-  if(!g.moved&&up&&S.edit){if(S.tool!=='sel')addObj(S.tool,e.clientX,e.clientY);else{S.osel=null;markO()}}else if(!g.moved&&up){const n=Date.now();
+  if(!g.moved&&up&&S.edit){if(S.tool!=='sel')addObj(S.tool,e.clientX,e.clientY);else{S.osel=null;markO()}}else if(!g.moved&&up&&!S.ms){const n=Date.now();
    if(n-lastTap<320&&Math.hypot(e.clientX-tapX,e.clientY-tapY)<24){lastTap=0;add(e.clientX,e.clientY)}
    else{lastTap=n;tapX=e.clientX;tapY=e.clientY;S.sel=null;S.open=false;mark();fillEd()}}
   else save()}
@@ -563,6 +592,9 @@ $('#tv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(b.id==='t-clr'&&L.length)purge(L.map(t=>t.id))});
 $('#tv').addEventListener('change',e=>{const i=e.target.dataset&&e.target.dataset.id;if(!i)return;e.target.checked?tpick.add(i):tpick.delete(i);updTbT()});
 $('#edbtn').onclick=()=>setEdit(!S.edit);$('#help').onclick=tutStart;
+$('#msbtn').onclick=()=>{if(S.page!=='board')return;setMsMode(!S.ms)};
+$('#ms-x').onclick=()=>setMsMode(false);
+$('#ms-del').onclick=msTrash;
 $('#cal-cfg').onclick=()=>{const u=localStorage.getItem('cork.gcal')||'';$('#cm-url').value=u;$('#cm').hidden=false;$('#cm-url').focus()};
 $('#cm-x').onclick=()=>{$('#cm').hidden=true};
 $('#cm-save').onclick=async ()=>{const u=$('#cm-url').value.trim();if(u)localStorage.setItem('cork.gcal',u);else localStorage.removeItem('cork.gcal');$('#cm').hidden=true;await loadGCal();renderTimeline()};
@@ -613,7 +645,7 @@ addEventListener('keydown',e=>{const tag=e.target.tagName;
  if(tag==='INPUT'||tag==='TEXTAREA'){if(e.key==='Escape')e.target.blur();return}
  const t=get(S.sel),k=e.key;if(!$('#tut').hidden){if(k==='Escape')tutEnd();return}if(!$('#am').hidden){if(k==='Escape')$('#am').hidden=true;return}
  if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z'){e.preventDefault();undo();return}
- if(k==='Escape'){if(S.mode)setMode(false);else if(S.edit){if(S.osel){S.osel=null;markO()}else setEdit(false)}else if(S.open){S.open=false;fillEd()}else{S.sel=null;mark();fillEd()}return}
+ if(k==='Escape'){if(S.ms)setMsMode(false);else if(S.mode)setMode(false);else if(S.edit){if(S.osel){S.osel=null;markO()}else setEdit(false)}else if(S.open){S.open=false;fillEd()}else{S.sel=null;mark();fillEd()}return}
  if(S.page!=='board')return;if(S.edit){if((k==='Delete'||k==='Backspace')&&getO(S.osel)){snap();S.objs=S.objs.filter(o=>o.id!==S.osel);S.osel=null;render();save()}if(k==='+'||k==='='){$('#zi').click()}if(k==='-'){$('#zo').click()}return}if(k==='n'||k==='N'){add();return}if(k==='s'||k==='S'){stBtn();return}if(k==='+'||k==='='){$('#zi').click();return}if(k==='-'){$('#zo').click();return}
  if(!t||t.del)return;
  if(k==='Delete'||k==='Backspace'){snap();trash(t.id)}
