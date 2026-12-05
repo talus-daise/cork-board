@@ -36,9 +36,40 @@ export default {
     try { return await route(req, env, url); } catch (e) { return J({ error: 'server' }, 500); }
   }
 };
+async function imgRoute(req, env, url, p, user) {
+  const DB = env.DB, uid = user.id, m = req.method;
+  if (!env.IMG) return J({ error: 'img off' }, 503);
+  if (m === 'POST' && !p[1]) {
+    const b = url.searchParams.get('b') || '';
+    if (!/^[\w-]{6,40}$/.test(b)) return J({ error: 'board' }, 400);
+    const a = await access(DB, uid, b); if (!a.role) return J({ error: 'forbidden' }, 403);
+    const ct = (req.headers.get('content-type') || '').split(';')[0];
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(ct)) return J({ error: 'type' }, 415);
+    const buf = await req.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > 2e6) return J({ error: 'size' }, 413);
+    const id = rnd(16);
+    await env.IMG.put(id, buf, { metadata: { u: uid, b, ct } });
+    return J({ id });
+  }
+  if (!/^[\w-]{6,40}$/.test(p[1] || '')) return J({ error: 'id' }, 400);
+  const got = await env.IMG.getWithMetadata(p[1], { type: 'arrayBuffer' });
+  if (!got || !got.value) return J({ error: 'not found' }, 404);
+  const md = got.metadata || {};
+  if (m === 'GET') {
+    if (md.u !== uid) { const a = await access(DB, uid, md.b); if (!a.role) return J({ error: 'forbidden' }, 403); }
+    return new Response(got.value, { headers: { 'content-type': md.ct || 'image/jpeg', 'cache-control': 'private, max-age=86400' } });
+  }
+  if (m === 'DELETE') {
+    if (md.u !== uid) { const a = await access(DB, uid, md.b); if (!a.manage) return J({ error: 'forbidden' }, 403); }
+    await env.IMG.delete(p[1]);
+    return J({ ok: true });
+  }
+  return J({ error: 'not found' }, 404);
+}
 async function route(req, env, url) {
   const m = req.method, p = url.pathname.split('/').filter(Boolean).slice(1), DB = env.DB;
   if (m !== 'GET' && (req.headers.get('origin') || url.origin) !== url.origin) return J({ error: 'origin' }, 403);
+  if (p[0] === 'img') { const u = await me(req, env); if (!u) return J({ error: 'auth' }, 401); return imgRoute(req, env, url, p, u); }
   const body = m === 'GET' || m === 'DELETE' ? {} : await req.json().catch(() => ({}));
   if (p[0] === 'health') return J({ ok: true, clientId: env.GOOGLE_CLIENT_ID });
   if (p[0] === 'auth' && p[1] === 'google' && m === 'POST') {

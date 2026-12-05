@@ -198,6 +198,10 @@ header button:hover,#bb button:hover,.dt button:hover,.row button.t:hover{backgr
 #msb button{border:1px solid color-mix(in srgb,currentColor 55%,transparent);background:none;color:inherit;border-radius:5px;min-height:36px;padding:0 10px;white-space:nowrap}
 #msb button:disabled{opacity:.4}
 #mq{position:absolute;z-index:6;border:1.5px solid var(--navy);background:color-mix(in srgb,var(--navy) 13%,transparent);border-radius:2px;pointer-events:none}
+.card .ph{display:block;width:100%;height:92px;object-fit:cover;border-radius:3px;margin-bottom:6px;background:rgba(0,0,0,.08)}
+.tl-card .tph{display:block;width:100%;height:64px;object-fit:cover;border-radius:3px;margin-bottom:4px}
+.dcard .dph{width:100%;height:48px;object-fit:cover;border-radius:3px}
+#ed #f-img{max-width:100%;max-height:140px;border-radius:4px}
 </style></head><body>
 <header><b>コルクボード</b><nav class="tabs"><button data-p="board" class="on">ボード</button><button data-p="timeline">タイムライン</button><button data-p="done">完了<b id="dc"></b></button><button data-p="trash">ゴミ箱<b id="tc2"></b></button></nav><button id="cal-cfg" aria-label="カレンダー連携">カレンダー</button><button id="undo" aria-label="元に戻す">↶<span class="wide"> 元に戻す</span></button><button id="acct" hidden aria-label="アカウント">👤</button><button id="help" aria-label="使い方">?</button></header>
 <div id="bb"></div>
@@ -224,6 +228,8 @@ header button:hover,#bb button:hover,.dt button:hover,.row button.t:hover{backgr
 <div class="eh"><b>付箋を編集</b><button id="b-x" aria-label="閉じる">✕</button></div>
 <input id="f-t" placeholder="やること" maxlength="60" aria-label="タイトル">
 <textarea id="f-n" rows="3" placeholder="メモ" aria-label="メモ"></textarea>
+<div id="img-zone" hidden><img id="f-img" alt="添付画像" hidden><div class="row"><button class="t" id="b-img">画像を付ける</button><button class="t dng" id="b-img-del" hidden>画像を外す</button></div></div>
+<input type="file" id="f-file" accept="image/*" hidden>
 <div class="row"><div id="cols"><button data-c="y" style="--c:#f7e27c" aria-label="黄"></button><button data-c="p" style="--c:#f5b9c4" aria-label="桃"></button><button data-c="b" style="--c:#b7d6ec" aria-label="青"></button><button data-c="g" style="--c:#c6e2a8" aria-label="緑"></button></div><input type="date" id="f-d" aria-label="期限"></div>
 <div class="row"><button class="t" id="b-st"></button><button class="t dng" id="b-del">ゴミ箱へ</button></div>
 </aside>
@@ -271,7 +277,7 @@ function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){
  if(d&&Array.isArray(d.tasks)){S.tasks=d.tasks.filter(t=>!t.del||t.del>Date.now()-7*DAY);if(d.v){S.v=d.v;saved=true}if(SH.includes(d.shape))S.shape=d.shape;if(Array.isArray(d.boards)&&d.boards.length){S.boards=d.boards;S.bd=S.boards.some(b=>b.id===d.bd)?d.bd:S.boards[0].id}S.objs=d.objs||[];zTop=Math.max(1,...S.tasks.map(t=>t.z||1))}
  else S.tasks=[mk({title:'レポートを書く',note:'参考文献を3本',x:60,y:70,r:-3,due:ymd(Date.now()+2*DAY)}),mk({title:'牛乳を買う',color:'b',x:250,y:130,r:2}),mk({title:'歯医者の予約',note:'電話は平日のみ',color:'p',x:90,y:270,r:3})]}
 function card(t){const d=t.due?new Date(t.due+'T00:00'):null,now=new Date().setHours(0,0,0,0),warn=d&&!t.stamp&&d-now<=DAY;
- return `<div class="card${t.stamp?' done':''}${warn?' warn':''}${S.sel===t.id?' sel':''}${MS.has(t.id)?' msel':''}${S.pop===t.id?' pop':''}" data-id="${t.id}" tabindex="0" style="--c:${COL[t.color]};--r:${t.r}deg;--x:${t.x}px;--y:${t.y}px;transform:translate(${t.x}px,${t.y}px) rotate(${t.r}deg);z-index:${t.z}"><i class="pin"></i><h3>${esc(t.title)||'(無題)'}</h3><p>${esc(t.note)}</p>${d?`<small>${d.getMonth()+1}/${d.getDate()}まで</small>`:''}${t.stamp?`<div class="stamp s-${t.stamp}${S.just===t.id?' hit':''}" style="${t.sx!=null?`left:${t.sx}px;top:${t.sy}px;right:auto;bottom:auto;translate:-50% -50%;`:''}--a:${t.sa}deg">${LAB[t.stamp]}</div>`:''}</div>`}
+ return `<div class="card${t.stamp?' done':''}${warn?' warn':''}${S.sel===t.id?' sel':''}${MS.has(t.id)?' msel':''}${S.pop===t.id?' pop':''}" data-id="${t.id}" tabindex="0" style="--c:${COL[t.color]};--r:${t.r}deg;--x:${t.x}px;--y:${t.y}px;transform:translate(${t.x}px,${t.y}px) rotate(${t.r}deg);z-index:${t.z}"><i class="pin"></i>${t.img&&C.user?`<img class="ph" src="/api/img/${t.img}" alt="" loading="lazy">`:''}<h3>${esc(t.title)||'(無題)'}</h3><p>${esc(t.note)}</p>${d?`<small>${d.getMonth()+1}/${d.getDate()}まで</small>`:''}${t.stamp?`<div class="stamp s-${t.stamp}${S.just===t.id?' hit':''}" style="${t.sx!=null?`left:${t.sx}px;top:${t.sy}px;right:auto;bottom:auto;translate:-50% -50%;`:''}--a:${t.sa}deg">${LAB[t.stamp]}</div>`:''}</div>`}
 const doneList=()=>S.tasks.filter(t=>!t.del&&t.stamp&&!S.stay.has(t.id)).sort((a,b)=>(b.at||0)-(a.at||0));
 function objHTML(o){const t=o.k==='text',sel=S.osel===o.id&&S.edit;
  return `<div class="obj o-${o.k}${sel?' sel':''}" data-id="${o.id}" style="left:${o.x}px;top:${o.y}px;${t?'':`width:${o.w}px;height:${o.h}px;`}--oc:${o.c};--fs:${o.fs||22}px;z-index:${(o.z||0)-100000}"><span>${esc(o.t)||(t&&S.edit?'テキスト':'')}</span>${sel&&!t?'<i class="rh"></i>':''}</div>`}
@@ -340,7 +346,7 @@ async function setGCalGoogle(on,silent){
  await loadGCalGoogle();renderTimeline();renderAcct();
 }
 function tlCard(t){
- return `<div class="tl-card${t.stamp?' done':''}${S.sel===t.id?' sel':''}" data-id="${t.id}" style="--c:${COL[t.color]}"><h3>${esc(t.title)||'(無題)'}</h3><p>${esc(t.note)}</p>${t.stamp?`<div class="stamp s-${t.stamp}" style="--a:${t.sa}deg;width:32px;height:32px;font-size:14px;right:4px;bottom:4px;border-width:2px">${LAB[t.stamp]}</div>`:''}</div>`;
+ return `<div class="tl-card${t.stamp?' done':''}${S.sel===t.id?' sel':''}" data-id="${t.id}" style="--c:${COL[t.color]}">${t.img&&C.user?`<img class="tph" src="/api/img/${t.img}" alt="" loading="lazy">`:''}<h3>${esc(t.title)||'(無題)'}</h3><p>${esc(t.note)}</p>${t.stamp?`<div class="stamp s-${t.stamp}" style="--a:${t.sa}deg;width:32px;height:32px;font-size:14px;right:4px;bottom:4px;border-width:2px">${LAB[t.stamp]}</div>`:''}</div>`;
 }
 function gcalTime(e){
  if(!e.start||!e.start.includes('T')) return '';
@@ -383,7 +389,12 @@ function renderTimeline(){
 function fillEd(){const t=get(S.sel),show=t&&!t.del&&!t.stamp&&S.open&&(S.page==='board'||S.page==='timeline')&&!S.edit;ed.hidden=!show;if(!show)return;
  for(const [i,k] of [['f-t','title'],['f-n','note'],['f-d','due']]){const el=document.getElementById(i);if(document.activeElement!==el)el.value=t[k]}
  ed.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('on',b.dataset.c===t.color));
- $('#b-st').textContent=LAB[S.shape]+'スタンプを押す'}
+ $('#b-st').textContent=LAB[S.shape]+'スタンプを押す';
+ const iz=$('#img-zone');iz.hidden=!C.user;
+ if(C.user){const im=$('#f-img'),has=!!t.img;im.hidden=!has;
+  if(has&&im.dataset.k!==t.img){im.dataset.k=t.img;im.src='/api/img/'+t.img}
+  if(!has){im.dataset.k='';im.removeAttribute('src')}
+  $('#b-img').textContent=has?'画像を変える':'画像を付ける';$('#b-img-del').hidden=!has}}
 function select(id,open){S.sel=id;if(open)S.open=true;const t=get(id);t.z=++zTop;const el=wd.querySelector(`[data-id="${id}"]`);if(el)el.style.zIndex=t.z;mark();fillEd();save()}
 function add(cx,cy){setMode(false);if(S.edit)setEdit(false);if(S.ms)setMsMode(false);const r=vp.getBoundingClientRect(),v=S.v;if(cx==null){cx=r.left+r.width/2;cy=r.top+r.height/2}
  snap();const t=mk({color:'ypbg'[S.tasks.length%4],r:Math.round(Math.random()*8-4),
@@ -398,6 +409,16 @@ function stampAt(t,cx,cy){const el=wd.querySelector(`[data-id="${t.id}"]`);if(!e
  dx=(cx-r.left-r.width/2)/z,dy=(cy-r.top-r.height/2)/z,W=el.offsetWidth,H=el.offsetHeight;
  stamp(t.id,S.shape,clamp(W/2+dx*Math.cos(th)+dy*Math.sin(th),31,W-31),clamp(H/2-dx*Math.sin(th)+dy*Math.cos(th),31,H-31));
  const f=$('#sf');f.classList.remove('press');void f.offsetWidth;f.classList.add('press')}
+function delImg(id){if(id)fetch('/api/img/'+id,{method:'DELETE'}).catch(()=>{})}
+async function upImg(file,t){
+ const bmp=await createImageBitmap(file).catch(()=>null);if(!bmp){toast('画像を読み込めませんでした');return null}
+ const sc=Math.min(1,1024/Math.max(bmp.width,bmp.height)),w=Math.max(1,Math.round(bmp.width*sc)),h=Math.max(1,Math.round(bmp.height*sc));
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(bmp,0,0,w,h);
+ const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));if(!blob){toast('画像を変換できませんでした');return null}
+ try{const r=await fetch('/api/img?b='+encodeURIComponent(t.b),{method:'POST',headers:{'content-type':'image/jpeg'},body:blob});
+  if(!r.ok)throw 0;const j=await r.json();return j.id||null}catch(e){toast('画像をアップロードできませんでした');return null}}
+async function setImg(t,file,skipSnap){if(!t||!file||!C.user)return;const id=await upImg(file,t);if(!id)return;
+ const old=t.img;if(!skipSnap)snap();t.img=id;if(old)delImg(old);render();save();toast('画像を付けました')}
 function paintStamp(){const f=$('#sf'),m=$('#stm');f.className='stamp s-'+S.shape;m.className='stamp s-'+S.shape;f.textContent=m.textContent=LAB[S.shape];$('#b-st').textContent=LAB[S.shape]+'スタンプを押す'}
 function setMode(on){S.mode=on;document.body.classList.toggle('sm',on);$('#sb').hidden=!on;$('#stbtn').classList.toggle('on',on);if(!on)$('#sf').hidden=true;paintStamp()}
 function markMs(){wd.querySelectorAll('.card').forEach(c=>c.classList.toggle('msel',MS.has(c.dataset.id)))}
@@ -409,7 +430,7 @@ function stBtn(){if(S.page!=='board')return;if(S.edit)setEdit(false);if(S.ms)set
 const dayLabel=ms=>{if(!ms)return'以前';const n=Math.round((new Date().setHours(0,0,0,0)-new Date(ms).setHours(0,0,0,0))/DAY),d=new Date(ms);return n<=0?'今日':n===1?'昨日':`${d.getMonth()+1}/${d.getDate()}`};
 function renderDone(){const L=doneList(),ids=new Set(L.map(t=>t.id));S.pick=new Set([...S.pick].filter(i=>ids.has(i)));let h='',last=null;
  for(const t of L){const k=dayLabel(t.at);if(k!==last){h+=`${last?'</div>':''}<h4>${k}</h4><div class="dg">`;last=k}
-  h+=`<label class="dcard" style="--c:${COL[t.color]}"><input type="checkbox" data-id="${t.id}"${S.pick.has(t.id)?' checked':''}><b>${esc(t.title)||'(無題)'}</b><span>${esc(t.note)}</span><div class="stamp s-${t.stamp}" style="--a:${t.sa}deg">${LAB[t.stamp]}</div></label>`}
+  h+=`<label class="dcard" style="--c:${COL[t.color]}"><input type="checkbox" data-id="${t.id}"${S.pick.has(t.id)?' checked':''}>${t.img&&C.user?`<img class="dph" src="/api/img/${t.img}" alt="" loading="lazy">`:''}<b>${esc(t.title)||'(無題)'}</b><span>${esc(t.note)}</span><div class="stamp s-${t.stamp}" style="--a:${t.sa}deg">${LAB[t.stamp]}</div></label>`}
  $('#dl').innerHTML=L.length?h+'</div>':'<p class="empty">完了したタスクはまだありません。</p>';updTb(L.length)}
 function updTb(n){if(n==null)n=doneList().length;const k=S.pick.size;$('#dsel').textContent=`完了 ${n}件 / ${k}件選択中`;
  $('#d-all').textContent=k&&k===n?'選択を解除':'すべて選択';$('#d-all').disabled=!n;$('#d-res').disabled=$('#d-del').disabled=!k;$('#d-clr').disabled=!n}
@@ -503,12 +524,12 @@ function tutEnd(){$('#tut').hidden=true;try{localStorage.setItem('cork.tut','1')
 const trashList=()=>S.tasks.filter(t=>t.del).sort((a,b)=>b.del-a.del);
 function renderTrash(){const L=trashList(),ids=new Set(L.map(t=>t.id));tpick=new Set([...tpick].filter(i=>ids.has(i)));let h='',last=null;
  for(const t of L){const k=dayLabel(t.del);if(k!==last){h+=`${last?'</div>':''}<h4>${k}</h4><div class="dg">`;last=k}
-  h+=`<label class="dcard" style="--c:${COL[t.color]}"><input type="checkbox" data-id="${t.id}"${tpick.has(t.id)?' checked':''}><b>${esc(t.title)||'(無題)'}</b><span>${esc(t.note)}</span><small>あと${Math.max(1,Math.ceil((t.del+7*DAY-Date.now())/DAY))}日で削除</small>${t.stamp?`<div class="stamp s-${t.stamp}" style="--a:${t.sa}deg">${LAB[t.stamp]}</div>`:''}</label>`}
+  h+=`<label class="dcard" style="--c:${COL[t.color]}"><input type="checkbox" data-id="${t.id}"${tpick.has(t.id)?' checked':''}>${t.img&&C.user?`<img class="dph" src="/api/img/${t.img}" alt="" loading="lazy">`:''}<b>${esc(t.title)||'(無題)'}</b><span>${esc(t.note)}</span><small>あと${Math.max(1,Math.ceil((t.del+7*DAY-Date.now())/DAY))}日で削除</small>${t.stamp?`<div class="stamp s-${t.stamp}" style="--a:${t.sa}deg">${LAB[t.stamp]}</div>`:''}</label>`}
  $('#tl').innerHTML=L.length?h+'</div>':'<p class="empty">ゴミ箱は空です。</p>';updTbT(L.length)}
 function updTbT(n){if(n==null)n=trashList().length;const k=tpick.size;$('#tsel').textContent=`ゴミ箱 ${n}件 / ${k}件選択中`;
  $('#t-all').textContent=k&&k===n?'選択を解除':'すべて選択';$('#t-all').disabled=!n;$('#t-res').disabled=$('#t-del').disabled=!k;$('#t-clr').disabled=!n}
 function untrash(ids){snap();ids.forEach(i=>{const t=get(i);t.del=0;if(!t.stamp)t.z=++zTop});tpick.clear();render();save();toast(`${ids.length}件を戻しました`,'元に戻す',undo)}
-function purge(ids){snap();S.tasks=S.tasks.filter(t=>!ids.includes(t.id));tpick.clear();render();save();toast(`${ids.length}件を完全に削除しました`,'元に戻す',undo)}
+function purge(ids){snap();ids.forEach(i=>{const t=get(i);if(t&&t.img)delImg(t.img)});S.tasks=S.tasks.filter(t=>!ids.includes(t.id));tpick.clear();render();save();toast(`${ids.length}件を完全に削除しました`,'元に戻す',undo)}
 function page(p){S.page=p;if(p!=='board'){setMode(false);if(S.ms)setMsMode(false);if(S.edit)setEdit(false)}$('#bb').hidden=p!=='board'&&p!=='timeline';$('#bw').hidden=$('#dock').hidden=p!=='board';$('#tlv').hidden=p!=='timeline';$('#dv').hidden=p!=='done';$('#tv').hidden=p!=='trash';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));S.open=false;fillEd();if(p==='done')renderDone();else if(p==='trash')renderTrash();else if(p==='timeline')renderTimeline();else view()}
 
@@ -648,12 +669,20 @@ $('#am').addEventListener('click',async e=>{if(e.target.id==='am'||e.target.id==
  }catch(err){toast('操作に失敗しました')}});
 /* ---- buttons / editor / keys ---- */
 $('#add').onclick=()=>add();$('#undo').onclick=undo;$('#trash').onclick=openTr;
+$('#f-file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0],t=get(S.sel);e.target.value='';if(f&&t)setImg(t,f)});
+addEventListener('paste',e=>{if(!C.user||S.page!=='board'||!S.open)return;const t=get(S.sel);if(!t||t.stamp||t.del)return;
+ const f=e.clipboardData?[...e.clipboardData.files].find(f=>f.type.startsWith('image/')):null;if(f){e.preventDefault();setImg(t,f)}});
+vp.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+vp.addEventListener('drop',e=>{const f=e.dataTransfer?[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')):null;if(!f)return;e.preventDefault();
+ if(!C.user){toast('画像はログインすると使えます');return}if(S.edit||S.mode)return;add(e.clientX,e.clientY);const t=get(S.sel);if(t)setImg(t,f,1)});
 $('#zi').onclick=()=>zoomAt(vp.clientWidth/2,vp.clientHeight/2,S.v.z*1.2);$('#zo').onclick=()=>zoomAt(vp.clientWidth/2,vp.clientHeight/2,S.v.z/1.2);
 ed.addEventListener('focusin',()=>ed._s=0);
 ed.addEventListener('input',e=>{const t=get(S.sel),k={'f-t':'title','f-n':'note','f-d':'due'}[e.target.id];if(!t||!k)return;if(!ed._s){snap();ed._s=1}t[k]=e.target.value;render();save()});
 ed.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=get(S.sel);if(!t)return;
  if(b.dataset.c){snap();t.color=b.dataset.c;render();save()}
  else if(b.id==='b-st'){stamp(t.id,S.shape)}
+ else if(b.id==='b-img'){$('#f-file').click()}
+ else if(b.id==='b-img-del'){snap();const old=t.img;t.img='';delImg(old);render();save()}
  else if(b.id==='b-del'){snap();trash(t.id)}
  else if(b.id==='b-x'){S.open=false;fillEd()}});
 
